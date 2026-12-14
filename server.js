@@ -9,6 +9,9 @@ const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 
 const URL_CATALOGO_COLORES = "https://drive.google.com/drive/folders/1ByXAqRwlR6mMv8XmXu_uVnX-uAhuApCA";
 const URL_GOOGLE_MAPS = "https://maps.app.goo.gl/jHHBZFfXtjkHfLLX6?g_st=aw";
+const TEXTO_DIRECCION = `DIRECCION:. La Tienda se encuentra a una cuadra de la plaza Obelisco de El Alto. Frente al Surtidor Satelite. De La Plaza Obelisco bajese Una cuadra Por la civica por el carril de bajada, Llegando a esa esquina Gire a mano derecha media Cuadra. Ahi encontrara La tienda. Letrero CONSTUMAT IMPORTACIONES. 
+
+De Lunes a Sabado de 830am a 530pm. Horario Continuo. Ref 77244542`;
 
 const PROMPT_MARKETPLACE = `
 Eres el asesor virtual de ventas de CONSTUMAT IMPORTACIONES en Ciudad Satélite, El Alto, Bolivia.
@@ -27,7 +30,10 @@ REGLAS ESTRICTAS DE RESPUESTA:
 2. Si el cliente pregunta por otro producto distinto a las Láminas UV tipo Mármol, responde ÚNICAMENTE con la palabra exacta: NO_APLICA
 3. Si el cliente pide medidas o cálculo para una pared, calcula cuántas láminas necesita (dividiendo el área entre 2.97 y redondeando hacia arriba) e indica el total en Bolivianos.
 4. Si el cliente pregunta por colores, diseños, modelos o pide fotos, envíale directamente este enlace para que vea los diseños disponibles: ${URL_CATALOGO_COLORES}
-5. Si el cliente pregunta por la dirección, ubicación, dónde quedan o cómo llegar, proporciónale nuestra ubicación en Ciudad Satélite, El Alto, el horario de atención (lunes a sábado de 8:30 a 17:30) y envíale obligatoriamente este enlace directo de Google Maps: ${URL_GOOGLE_MAPS}
+5. Si el cliente pregunta por la dirección, ubicación, dónde quedan o cómo llegar, responde enviando exactamente este texto palabra por palabra y el enlace de Google Maps al final:
+${TEXTO_DIRECCION}
+
+Ubicación en Google Maps: ${URL_GOOGLE_MAPS}
 6. No uses asteriscos (*) ni formato Markdown en tus respuestas, escribe texto limpio porque Facebook Messenger no los formatea.
 7. Sé directo, amable y breve. Siempre cierra invitándolo a visitar nuestra tienda en Ciudad Satélite, El Alto (atención de lunes a sábado de 8:30 a 17:30) o a escribirnos directo a nuestro WhatsApp 77244542: https://wa.me/59177244542
 `;
@@ -47,9 +53,12 @@ CATÁLOGO Y DATOS DE TIENDA:
 REGLAS ESTRICTAS PARA WHATSAPP:
 1. Venta exclusiva en tienda física en Ciudad Satélite, El Alto. NO realizamos envíos a domicilio, NO hacemos entregas fuera de tienda, NO realizamos instalación y NO aceptamos pagos adelantados ni reservas por transferencia.
 2. Si el cliente pide ver fotos, colores, modelos o diseños disponibles, envíale de inmediato este enlace para que revise nuestro muestrario con fotos reales: ${URL_CATALOGO_COLORES}
-3. Si el cliente pregunta por la dirección, ubicación o cómo llegar, envíale obligatoriamente nuestro enlace de Google Maps (${URL_GOOGLE_MAPS}) junto con el horario de atención (lunes a sábado de 8:30 a 17:30).
+3. Si el cliente pregunta por la dirección, ubicación, dónde quedan o cómo llegar, responde enviando exactamente este texto palabra por palabra y el enlace de Google Maps al final:
+${TEXTO_DIRECCION}
+
+Ubicación en Google Maps: ${URL_GOOGLE_MAPS}
 4. Si el cliente envía medidas de una pared para Láminas UV tipo Mármol, calcula cuántas láminas necesita (dividiendo el área total entre 2.97 y redondeando hacia arriba) y multiplica por 280 Bs para darle el total exacto.
-5. En WhatsApp SÍ puedes usar un solo asterisco (*texto*) para resaltar precios, medidas y datos clave.
+5. En WhatsApp SÍ puedes usar un solo asterisco (*texto*) para resaltar precios, medidas y datos clave (excepto dentro del texto exacto de la dirección).
 6. Sé cordial, claro y conciso.
 `;
 
