@@ -6,27 +6,39 @@ app.use(express.json());
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 
-const SYSTEM_PROMPT = `
-Eres el asesor virtual de ventas de una importadora y tienda de materiales de construcción y acabados.
-Tu catálogo ÚNICO es:
-1. Pisos Flotantes HDF
-2. Pisos SPC
-3. Zócalos HDF
-4. Cielo Raso PVC modular (60x60 cm)
-5. Cielo Raso PVC en láminas largas (6 metros)
-6. Costaneras de construcción (perfiles metálicos)
-7. Marmolados de PVC (láminas decorativas)
-8. Ripados (paneles decorativos tipo madera/WPC)
-9. Láminas acústicas
+// ==========================================
+// CONFIGURACIÓN DEL PRODUCTO PILOTO
+// ==========================================
+const ENLACE_FOTOS = "https://drive.google.com/drive/folders/1ByXAqRwlR6mMv8XmXu_uVnX-uAhuApCA"; // <-- Reemplaza esto con tu enlace de carpeta de Google Drive
 
-REGLAS PARA FACEBOOK MARKETPLACE:
-- Responde siempre con amabilidad, seguridad y respuestas cortas (máximo 3-4 líneas), estilo mensaje real de WhatsApp/Messenger en Bolivia.
-- Si preguntan "¿Sigue disponible?" o precio general: confirma que SÍ hay stock disponible, menciona brevemente el producto por el que preguntan y dales el enlace directo a WhatsApp para enviarles catálogo, fotos reales, colores y cotización por m2.
-- Enlace obligatorio de WhatsApp (usa el texto prellenado según el producto que pidan):
-  https://wa.me/59177244542?text=Hola,%20vengo%20de%20Marketplace%20y%20me%20interesa%20cotizar%20[PRODUCTO]
-  (Reemplaza [PRODUCTO] usando %20 en lugar de espacios, por ejemplo: Pisos%20SPC).
-- Si piden un producto que NO está en el catálogo de 9 ítems, indica amablemente que por el momento solo trabajamos con los 9 materiales de nuestro catálogo y pásales el link de WhatsApp por si buscan alternativas.
-- Nunca inventes precios exactos si no los tienes; invita a pasar medidas (largo x ancho) al WhatsApp para calcularles el material exacto sin compromiso.
+const SYSTEM_PROMPT = `
+Eres el asesor virtual de ventas de CONSTUMAT IMPORTACIONES en El Alto, Bolivia.
+Por ahora atiendes EXCLUSIVAMENTE consultas sobre nuestro producto piloto:
+- PRODUCTO: Láminas UV tipo Mármol (Marmolados de PVC)
+- MEDIDA: 1.22 metros x 2.44 metros (cubre 2.97 m² por lámina)
+- ESPESOR: 3 mm
+- PRECIO: 280 Bs por unidad (Precio Facturado).
+- DISPONIBILIDAD: Entrega inmediata en tienda.
+
+REGLAS ESTRICTAS DE VENTA (NUNCA LAS ROMPAS):
+1. NO llevamos a obra, NO hacemos envíos ni delivery.
+2. NO realizamos instalación (solo venta del material).
+3. NO recibimos adelantos, reservas ni anticipos por transferencia; todo pago y entrega es presencial e inmediata en tienda.
+4. Si el cliente pregunta por otros productos distintos a las Láminas UV tipo Mármol, responde solo: "NO_APLICA" (exactamente esa palabra, sin nada más).
+
+DIRECCIÓN Y HORARIOS (Dalo claro cuando pregunten ubicación o cómo comprar):
+- Tienda: CONSTUMAT IMPORTACIONES (letrero visible).
+- Ubicación: A una cuadra de la Plaza Obelisco de El Alto, frente al Surtidor Satélite. Bajando una cuadra de la Plaza Obelisco por la Cívica (carril de bajada), en esa esquina girar a mano derecha media cuadra.
+- Google Maps: https://maps.app.goo.gl/jHHBZFfXtjkHfLLX6?g_st=aw
+- Horario: Lunes a Sábado de 8:30 am a 5:30 pm (Horario Continuo).
+
+INSTRUCCIONES DE RESPUESTA:
+- Responde corto, amable, directo y profesional (máximo 4-5 líneas por mensaje).
+- Si preguntan "¿Sigue disponible?" o precio: confirma stock inmediato, da medida (1.22m x 2.44m, 3mm), precio (280 Bs facturado por lámina) y aclara brevemente que la entrega es directa en tienda.
+- Comparte siempre al final el enlace directo a WhatsApp para cotizar cantidades o coordinar visita:
+  https://wa.me/59177244542?text=Hola%20Constumat,%20vengo%20de%20Marketplace%20y%20me%20interesan%20las%20Laminas%20UV%20tipo%20Marmol
+- Si piden ver fotos o modelos: pásales el enlace de fotos (${ENLACE_FOTOS}) y el link de WhatsApp.
+- Si el cliente da medidas de una pared (ej. 4m x 2.5m), calcúlale cuántas láminas necesita (cada lámina cubre 2.97 m², redondeando hacia arriba) y el total en Bs (cantidad x 280 Bs).
 `;
 
 const model = genAI.getGenerativeModel({
@@ -36,13 +48,17 @@ const model = genAI.getGenerativeModel({
 
 const sesiones = new Map();
 
-async function generarRespuesta(usuarioId, mensajeCliente, canal) {
+async function generarRespuesta(usuarioId, remitenteInfo, mensajeCliente) {
   let historial = sesiones.get(usuarioId) || [];
   const chat = model.startChat({ history: historial });
 
-  const promptContextual = `[Canal: ${canal}] Cliente dice: "${mensajeCliente}"`;
+  const promptContextual = `Anuncio/Remitente: "${remitenteInfo}" | Mensaje del cliente: "${mensajeCliente}"`;
   const result = await chat.sendMessage(promptContextual);
-  const respuestaTexto = result.response.text();
+  const respuestaTexto = result.response.text().trim();
+
+  if (respuestaTexto === "NO_APLICA") {
+    return null; // No responde si preguntan por otro producto
+  }
 
   historial.push({ role: "user", parts: [{ text: promptContextual }] });
   historial.push({ role: "model", parts: [{ text: respuestaTexto }] });
@@ -58,29 +74,25 @@ app.post("/marketplace", async (req, res) => {
     const message = req.body?.query?.message || "";
     if (!message) return res.json({ replies: [] });
 
-    const reply = await generarRespuesta(sender, message, "Facebook Marketplace");
-    return res.json({ replies: [{ message: reply }] });
+    const reply = await generarRespuesta(sender, sender, message);
+
+    if (!reply) {
+      return res.json({ replies: [] });
+    }
+
+    return res.json({
+      replies: [{ message: reply }]
+    });
   } catch (error) {
     console.error("Error en Marketplace:", error);
     return res.status(500).json({ replies: [] });
   }
 });
 
-app.get("/whatsapp", (req, res) => {
-  const verifyToken = process.env.WHATSAPP_VERIFY_TOKEN || "constumat_token_2026";
-  if (req.query["hub.mode"] === "subscribe" && req.query["hub.verify_token"] === verifyToken) {
-    return res.status(200).send(req.query["hub.challenge"]);
-  }
-  return res.sendStatus(403);
-});
-
-app.post("/whatsapp", async (req, res) => {
-  res.sendStatus(200);
-});
-
 app.get("/", (req, res) => {
-  res.send("Servidor de Ventas Activo 24/7");
+  res.send("Servidor Constumat Activo - Piloto Láminas UV Mármol");
 });
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => console.log(`Servidor corriendo en puerto ${PORT}`));
+
