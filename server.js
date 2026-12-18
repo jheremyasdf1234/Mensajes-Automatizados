@@ -145,13 +145,30 @@ CATÁLOGO OFICIAL DE CONSTUMAT IMPORTACIONES:
 ${CATALOGO_COMPLETO}
 `;
 
+const MODELOS_FALLBACK = ["gemini-2.5-flash", "gemini-3.5-flash-lite"];
+
 async function generarRespuesta(systemInstruction, contenidoCompleto) {
-  const model = genAI.getGenerativeModel({
-    model: "gemini-3.5-flash-lite",
-    systemInstruction,
-  });
-  const result = await model.generateContent(contenidoCompleto);
-  return result.response.text().trim();
+  let ultimoError;
+
+  for (const nombreModelo of MODELOS_FALLBACK) {
+    try {
+      const model = genAI.getGenerativeModel({
+        model: nombreModelo,
+        systemInstruction,
+      });
+      const result = await model.generateContent(contenidoCompleto);
+      const texto = result.response.text();
+      if (texto && texto.trim() !== "") {
+        return texto.trim();
+      }
+    } catch (error) {
+      ultimoError = error;
+      console.warn(`Modelo ${nombreModelo} falló (${error.status || error.message}). Probando respaldo...`);
+    }
+  }
+
+  console.error("Todos los modelos fallaron:", ultimoError);
+  return "En este momento tenemos mucha demanda en el sistema automático. Para atenderte al instante, escríbenos directo al WhatsApp +591 77244542 o visítanos en Ciudad Satélite (a una cuadra de Plaza Obelisco, frente a Surtidor Satélite).";
 }
 
 function extraerDatos(body) {
